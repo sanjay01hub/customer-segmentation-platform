@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Why did my sales change?") }}{% endblock %}
+{% block content %}
+<style>
+.why-card{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:16px;margin:0 0 16px}
+.why-head{border-left:6px solid #888}
+.why-head.up{border-left-color:#16a34a}.why-head.down{border-left-color:#dc2626}.why-head.flat{border-left-color:#888}
+.why-head h2{margin:0;font-size:1.25rem}
+.why-card ul{margin:8px 0 0;padding-left:20px}.why-card li{margin:6px 0}
+.why-wrap{overflow-x:auto}
+.why-card table{border-collapse:collapse;width:100%}
+.why-card th,.why-card td{padding:6px 8px;border-bottom:1px solid var(--line,#ddd);text-align:left}
+.why-card .num{text-align:right;white-space:nowrap}
+.why-note{font-size:.9rem;opacity:.85}
+.why-act{border:1px solid var(--line,#ddd);border-radius:10px;padding:12px 14px;margin:10px 0}
+.why-act h3{margin:6px 0 4px;font-size:1.05rem}
+.why-act p{margin:4px 0}
+.why-pri{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:600;font-size:.85rem}
+.why-pri.high{background:#fbdcdc;color:#7f1d1d}.why-pri.medium{background:#fdf0cc;color:#6b4e00}.why-pri.low{background:#e5e7eb;color:#374151}
+</style>
+
+<h1>{{ _("Why did my sales change?") }}</h1>
+<p class="why-note">{{ filename }}</p>
+
+{% if why.ok %}
+<section class="why-card why-head {{ why.tone }}">
+  <h2>{{ why.headline }}</h2>
+</section>
+
+<section class="why-card">
+  <h2>{{ _("Main reasons") }}</h2>
+  <ul>{% for x in why.reasons %}<li>{{ x }}</li>{% endfor %}</ul>
+</section>
+
+<section class="why-card">
+  <h2>{{ _("Month against month") }}</h2>
+  <div class="why-wrap"><table>
+    <tr><th></th><th class="num">{{ why.prev_label }}</th><th class="num">{{ why.cur_label }}</th><th class="num">{{ _("Change") }}</th></tr>
+    {% for x in why.table %}<tr><td>{{ x.label }}</td><td class="num">{{ x.prev }}</td><td class="num">{{ x.cur }}</td><td class="num"><b>{{ x.change }}</b></td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{% if why.down or why.up %}
+<section class="why-card">
+  <h2>{{ _("Products that changed most") }}</h2>
+  {% for title, rows in [(_("Biggest drops"), why.down), (_("Biggest gains"), why.up)] %}
+    {% if rows %}
+    <h3>{{ title }}</h3>
+    <div class="why-wrap"><table>
+      <tr><th>{{ _("Product") }}</th><th class="num">{{ why.prev_label }}</th><th class="num">{{ why.cur_label }}</th><th class="num">{{ _("Change") }}</th></tr>
+      {% for x in rows %}<tr><td>{{ x.name }}</td><td class="num">{{ x.prev }}</td><td class="num">{{ x.cur }}</td><td class="num"><b>{{ x.change }}</b></td></tr>{% endfor %}
+    </table></div>
+    {% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if why.notes %}
+<section class="why-card"><ul class="why-note">{% for n in why.notes %}<li>{{ n }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% else %}
+<section class="why-card"><p>{{ why.message }}</p></section>
+{% endif %}
+
+{% if actions %}
+<section class="why-card">
+  <h2>{{ _("What to do first") }}</h2>
+  {% for a in actions %}
+  <div class="why-act">
+    <span class="why-pri {{ a.tone }}">{{ a.priority }}</span>
+    <h3>{{ a.title }}</h3>
+    <p>{{ a.why }}</p>
+    <p class="why-note">{{ a.impact }}</p>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<details class="why-card">
+  <summary>{{ _("How we calculated this") }}</summary>
+  <p>{{ _("We compare the latest full month with the month before it, using only the numbers in your file. Customers are split into those who stopped buying, new ones and those who kept buying. Orders and average order size show whether the change came from more orders or bigger orders. Products are compared month to month, and stock is checked if your file has a stock column. These are reasons found in your data. They show what moved, not proof of why customers acted as they did.") }}</p>
+  <p><b>{{ _("Actions.") }}</b> {{ _("The money at stake is the group's average sales per month in this file. Estimates assume the share of customers shown comes back and spends as before. Priority is High when the money is 10% or more of monthly sales, Medium from 3%, otherwise Low.") }}</p>
+</details>
+
+<p><a href="{{ url_for('results', filename=stored_name) }}">&larr; {{ _("Back to customer segments") }}</a></p>
+{% endblock %}

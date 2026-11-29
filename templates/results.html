@@ -216,4 +216,10 @@ new Chart(document.getElementById("countryChart"), {
   <p>Sales forecast for the next 3 months and the customers most likely to stop buying.</p>
   <p><a class="btn" href="{{ url_for('predict_page', filename=stored_name) }}">See predictions</a></p>
 </section>
+
+<section class="card" style="margin-top:16px">
+  <h2>Why did my sales change?</h2>
+  <p>Compare the latest full month with the month before, and see what to do first.</p>
+  <p><a class="btn" href="{{ url_for('why_page', filename=stored_name) }}">See why sales changed</a></p>
+</section>
 {% endblock %}

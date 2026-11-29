@@ -19,9 +19,10 @@ from datareport import build_report
 from stockreport import build_stock
 from grow import advise, TYPES, GOALS
 from predict import build_predictions
+from explain import analyse_change, build_actions, why_text, actions_text
 from models import db, User, Analysis
 
-CACHE_VERSION = 4  # bump this when the result format changes
+CACHE_VERSION = 5  # bump this when the result format changes
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
@@ -129,6 +130,15 @@ def analyse(path, filename):
     result["products"] = product_movement(df)
     result["demand"] = demand(df)
     result["audience"] = audience(df)
+    # "why did sales change" and the ranked action list; a failure here must never break the page
+    try:
+        result["why"] = analyse_change(df)
+    except Exception:
+        result["why"] = None
+    try:
+        result["actions"] = build_actions(df, result)
+    except Exception:
+        result["actions"] = []
     return result
 
 
@@ -410,6 +420,19 @@ def stock_view(filename):
         return redirect(url_for("stock_upload"))
     return render_template("stock.html", r=r, filename=display_name(secure_filename(filename)),
                            order=STOCK_ORDER)
+
+
+@app.route("/why/<filename>")
+@login_required
+def why_page(filename):
+    result, redirect_response = get_result(filename)
+    if redirect_response:
+        return redirect_response
+    filename = secure_filename(filename)
+    lang = current_lang()
+    return render_template("why.html", filename=display_name(filename), stored_name=filename,
+                           why=why_text(result.get("why"), lang),
+                           actions=actions_text(result.get("actions"), lang))
 
 
 def churn_csv_path(filename):
