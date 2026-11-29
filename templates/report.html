@@ -1,5 +1,6 @@
-{% extends "base_new.html" %}
+{% extends "base.html" %}
 {% block title %}Report{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
 {% macro bars(items, cls='') %}
 <div class="bars {{ cls }}">
   {% for b in items %}
@@ -11,7 +12,18 @@
   {% endfor %}
 </div>
 {% endmacro %}
+{% macro chart(items, kind='bar', horiz=0) %}
+<div class="chart-box">
+  <canvas role="img" aria-label="chart" data-type="{{ kind }}" data-horiz="{{ horiz }}"
+          data-labels='{{ items | map(attribute="label") | list | tojson }}'
+          data-values='{{ items | map(attribute="value") | list | tojson }}'></canvas>
+</div>
+<noscript>{{ bars(items) }}</noscript>
+{% endmacro %}
 {% block content %}
+{% set empty_cells = r.columns | sum(attribute='missing') %}
+{% set cells = r.rows * r.cols %}
+{% set gap_cols = r.columns | selectattr('missing') | list | length %}
 <h1>Your data report</h1>
 <p class="lead">{{ filename }}</p>
 
@@ -20,6 +32,23 @@
   <div class="stat"><span class="k">Columns</span><span class="v">{{ r.cols }}</span></div>
   <div class="stat {{ r.tone }}"><span class="k">Data quality</span><span class="v">{{ r.quality }}/100</span></div>
   {% if r.measure %}<div class="stat"><span class="k">Main number</span><span class="v" style="font-size:1.1rem">{{ r.measure }}</span></div>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Data quality check</h2>
+  <div class="stats">
+    {% if r.dups is defined %}<div class="stat {{ 'bad' if r.dups else 'good' }}"><span class="k">Duplicate rows</span><span class="v">{{ '{:,}'.format(r.dups) }}</span></div>{% endif %}
+    <div class="stat {{ 'okay' if empty_cells else 'good' }}"><span class="k">Empty cells</span><span class="v">{{ '{:,}'.format(empty_cells) }}</span></div>
+    <div class="stat {{ 'okay' if gap_cols else 'good' }}"><span class="k">Columns with gaps</span><span class="v">{{ gap_cols }}</span></div>
+    {% if cells %}<div class="stat"><span class="k">Complete</span><span class="v">{{ ((1 - empty_cells / cells) * 100) | round(1) }}%</span></div>{% endif %}
+  </div>
+  {% if r.odd %}
+  <h3>Unusual values</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Column</th><th class="num">Unusual values</th><th class="num">Highest</th></tr>
+    {% for o in r.odd %}<tr><td><strong>{{ o.col }}</strong></td><td class="num">{{ '{:,}'.format(o.n) }}</td><td class="num">{{ o.max }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
 </div>
 
 {% if r.industry %}
@@ -61,17 +90,17 @@
 <div class="card">
   <h2>Change over time</h2>
   <p class="muted">{{ r.trend.label }}</p>
-  {{ bars(r.trend.bars, 'col') }}
+  {{ chart(r.trend.bars, 'line' if r.trend.bars|length >= 3 else 'bar') }}
 </div>
 {% endif %}
 
 {% if r.measure_by or r.counts %}
 <div class="grid g2" style="margin-bottom:16px">
   {% for m in r.measure_by %}
-  <div class="card"><h3>{{ m.title }}</h3>{{ bars(m.bars) }}</div>
+  <div class="card"><h3>{{ m.title }}</h3>{{ chart(m.bars, 'bar', 1) }}</div>
   {% endfor %}
   {% for m in r.counts %}
-  <div class="card"><h3>{{ m.title }}</h3>{{ bars(m.bars) }}</div>
+  <div class="card"><h3>{{ m.title }}</h3>{{ chart(m.bars, 'bar', 1) }}</div>
   {% endfor %}
 </div>
 {% endif %}
@@ -80,7 +109,7 @@
 <h2>How the numbers are spread</h2>
 <div class="grid g2" style="margin-bottom:16px">
   {% for h in r.hists %}
-  <div class="card"><h3>{{ h.col }}</h3>{{ bars(h.bars, 'col') }}</div>
+  <div class="card"><h3>{{ h.col }}</h3>{{ chart(h.bars, 'bar') }}</div>
   {% endfor %}
 </div>
 {% endif %}
@@ -113,6 +142,16 @@
   </div>
 </div>
 
+<details class="card how">
+  <summary>How we calculated this</summary>
+  <ul>
+    <li>The data quality score starts at 100. It loses 1.5 points for every 1% of average missing values and 2 points for every 1% of duplicate rows.</li>
+    <li>The main number is the first number column whose name looks like money, marks or counts. If none matches, the first number column is used.</li>
+    <li>A value is called unusual when it is far outside the range where most values sit.</li>
+    <li>The forecast draws a straight line through the last few periods. It is a rough guide, not a promise.</li>
+  </ul>
+</details>
+
 {% set wa %}Business Insights report: {{ filename }}
 Data quality: {{ r.quality }}/100
 {% for a in r.actions[:3] %}- {{ a }}
@@ -121,4 +160,22 @@ Data quality: {{ r.quality }}/100
    <a class="btn ghost" href="https://wa.me/?text={{ wa|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
    <a class="btn ghost" href="{{ url_for('report_upload') }}">Upload another file</a>
    <a class="btn ghost" href="{{ url_for('home') }}">Back to options</a></p>
+
+<script>
+(function(){
+  if (typeof Chart === "undefined") return;
+  document.querySelectorAll("canvas[data-labels]").forEach(function(cv){
+    var labels = JSON.parse(cv.dataset.labels);
+    var vals = JSON.parse(cv.dataset.values).map(function(v){ return parseFloat(String(v).replace(/,/g, "")); });
+    var type = cv.dataset.type || "bar", horiz = cv.dataset.horiz === "1";
+    new Chart(cv, {
+      type: type,
+      data: { labels: labels, datasets: [{ data: vals,
+        backgroundColor: vals.map(function(v){ return v < 0 ? "#b42318" : "#6d28d9"; }),
+        borderColor: "#6d28d9", tension: 0.3 }] },
+      options: { indexAxis: horiz ? "y" : "x", maintainAspectRatio: false, plugins: { legend: { display: false } } }
+    });
+  });
+})();
+</script>
 {% endblock %}

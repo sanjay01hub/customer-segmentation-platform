@@ -178,7 +178,12 @@ def page(template, filename):
 
 @app.route("/")
 def home():
-    return render_template("hub.html")
+    stats = None
+    if current_user.is_authenticated:
+        q = Analysis.query.filter_by(user_id=current_user.id)
+        last = q.order_by(Analysis.created_at.desc()).first()
+        stats = {"files": q.count(), "last": last.created_at.strftime("%d %b %Y") if last else ""}
+    return render_template("hub.html", stats=stats)
 
 
 @app.route("/about")

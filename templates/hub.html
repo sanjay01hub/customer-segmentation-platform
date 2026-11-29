@@ -1,8 +1,16 @@
-{% extends "base_new.html" %}
+{% extends "base.html" %}
 {% block title %}Business Insights{% endblock %}
 {% block content %}
 <h1>Know your data. Grow your business.</h1>
 <p class="lead">Pick what you need. Each option gives you a clear report in plain words, in English or Tamil.</p>
+
+{% if stats and stats.files %}
+<div class="stats">
+  <div class="stat"><span class="k">Files you analysed</span><span class="v">{{ stats.files }}</span></div>
+  <div class="stat"><span class="k">Last upload</span><span class="v" style="font-size:1.1rem">{{ stats.last }}</span></div>
+</div>
+<p><a class="btn ghost" href="{{ url_for('history') }}">My analyses</a></p>
+{% endif %}
 
 <div class="grid g4">
   <div class="card option">

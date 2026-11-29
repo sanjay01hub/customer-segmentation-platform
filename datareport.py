@@ -595,6 +595,7 @@ def build_report(path, lang="en"):
     # --- unusual values + relationships
     nums = [c for c in df.columns if kinds[c] == "number"]
     odd = []
+    odd_info = []
     for c in nums[:8]:
         v = df[c].dropna()
         if len(v) < 20:
@@ -606,6 +607,7 @@ def build_report(path, lang="en"):
         k = int(((v < q1 - 3 * iqr) | (v > q3 + 3 * iqr)).sum())
         if k:
             odd.append(c)
+            odd_info.append({"col": c, "n": k, "max": fmt(v.max())})
             findings.append(("warn", t("outliers", lang, col=c, n=k, mx=fmt(v.max()))))
     if odd:
         actions.append(t("a_outliers", lang, cols=", ".join(odd[:3])))
@@ -642,7 +644,7 @@ def build_report(path, lang="en"):
         actions = industry["actions"] + actions
 
     return {
-        "rows": n, "cols": len(df.columns), "quality": quality,
+        "rows": n, "cols": len(df.columns), "quality": quality, "dups": dup, "odd": odd_info,
         "tone": "good" if quality >= 85 else "okay" if quality >= 60 else "bad",
         "columns": profile, "findings": [{"tone": a, "text": b} for a, b in findings],
         "actions": list(dict.fromkeys(actions))[:10], "industry": industry,

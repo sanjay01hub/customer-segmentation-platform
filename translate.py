@@ -304,3 +304,13 @@ def translate_html(page):
             part = _TEXT.sub(_swap_text, part)
             parts[i] = _PLACEHOLDER.sub(_swap_placeholder, part)
     return "".join(parts)
+
+
+# ---- Phase 3 (please have a Tamil speaker check these)
+TA.update({
+    "Data quality check": "தரவுத் தர சோதனை", "Duplicate rows": "நகல் வரிசைகள்", "Empty cells": "காலிக் கட்டங்கள்",
+    "Columns with gaps": "இடைவெளி உள்ள நெடுவரிசைகள்", "Complete": "முழுமை",
+    "Unusual values": "வழக்கத்துக்கு மாறான மதிப்புகள்", "Highest": "அதிகபட்சம்",
+    "How we calculated this": "இதை எப்படிக் கணக்கிட்டோம்",
+    "Files you analysed": "நீங்கள் பகுப்பாய்வு செய்த கோப்புகள்", "Last upload": "கடைசிப் பதிவேற்றம்",
+})
