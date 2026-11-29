@@ -5,9 +5,6 @@ A web app for small shops and students. Upload a sales file (or any CSV/Excel fi
 **Live demo:** https://customer-segmentation-platform.onrender.com
 (Free hosting: the first load can take about a minute to wake up.)
 
-<!-- Add 3 or 4 screenshots here: save them in a docs/ folder, then use
-![Customer segments](docs/segments.png) -->
-
 ## What it does
 
 | Feature | What you get |
@@ -78,6 +75,44 @@ grow.py             business growth plan
 translate.py        English to Tamil
 templates/, static/ pages and styles
 ```
+
+## How it started
+
+The project began as a Python script (`segmentation_starter.py`) that clusters the UCI Online Retail data with RFM and K-Means. The script is still in the repository.
+
+- **Dataset:** [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online-retail), about 540,000 transactions from a UK online store (2010 to 2011).
+- **Steps:** clean the data (remove missing customer IDs, duplicates and cancelled orders), calculate Recency, Frequency and Monetary value, scale the features, choose k with the elbow method and silhouette score (best k = 3), cluster with K-Means and name each segment.
+
+| Segment | Customers | Avg. recency (days) | Avg. orders | Avg. spend |
+|---|---|---|---|---|
+| Champions | 458 | 19.6 | 17.7 | 11,787 |
+| Loyal customers | 2,797 | 45.1 | 3.2 | 1,077 |
+| At-risk / Lost | 1,083 | 245.9 | 1.5 | 439 |
+
+![Segment sizes](segment_sizes.png)
+![K selection](k_selection.png)
+
+The web app replaced the 3 K-Means groups with RFM scores and 8 named segments, because the rules are easier to explain to a shop owner.
+
+To run the starter script:
+
+```bash
+pip install pandas scikit-learn matplotlib openpyxl
+python segmentation_starter.py
+```
+
+It expects the dataset at `data/online+retail/Online Retail.xlsx`.
+
+## Roadmap
+
+- [x] Flask web app with login and file upload
+- [x] Interactive charts (Chart.js)
+- [x] SQL database for analysis history
+- [x] Live deployment on Render
+- [x] Sales forecast and churn prediction
+- [x] English and Tamil
+- [ ] LLM-generated marketing insights (advice today is rule-based)
+- [ ] Real age and gender data for "Who buys what"
 
 ## Limits to know about
 
