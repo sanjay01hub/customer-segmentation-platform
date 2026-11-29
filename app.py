@@ -18,9 +18,10 @@ from translate import translate_html, tr
 from datareport import build_report
 from stockreport import build_stock
 from grow import advise, TYPES, GOALS
+from predict import build_predictions
 from models import db, User, Analysis
 
-CACHE_VERSION = 3  # bump this when the result format changes
+CACHE_VERSION = 4  # bump this when the result format changes
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-only-change-me")
@@ -409,6 +410,42 @@ def stock_view(filename):
         return redirect(url_for("stock_upload"))
     return render_template("stock.html", r=r, filename=display_name(secure_filename(filename)),
                            order=STOCK_ORDER)
+
+
+def churn_csv_path(filename):
+    return os.path.join(app.config["CACHE_FOLDER"], filename + ".churn.csv")
+
+
+@app.route("/predict/<filename>")
+@login_required
+def predict_page(filename):
+    path = own_file(filename)
+    if path is None:
+        return redirect(url_for("history"))
+    filename = secure_filename(filename)
+    os.makedirs(app.config["CACHE_FOLDER"], exist_ok=True)
+    try:
+        df, _ = load_data(path)
+        df = clean_data(df)
+        r = build_predictions(df, current_lang(), churn_csv_path(filename))
+    except Exception:
+        flash("Predictions need a sales file with customer, date and amount (or quantity and price) columns.")
+        return redirect(url_for("report_view", filename=filename))
+    return render_template("predict.html", r=r, filename=display_name(filename), stored_name=filename)
+
+
+@app.route("/predict/<filename>/customers.csv")
+@login_required
+def predict_download(filename):
+    if own_file(filename) is None:
+        return redirect(url_for("history"))
+    filename = secure_filename(filename)
+    p = churn_csv_path(filename)
+    if not os.path.exists(p):
+        flash("Open the predictions page first.")
+        return redirect(url_for("predict_page", filename=filename))
+    base = display_name(filename).rsplit(".", 1)[0]
+    return send_file(p, as_attachment=True, download_name=f"{base}_churn_risk.csv")
 
 
 @app.route("/grow", methods=["GET", "POST"])

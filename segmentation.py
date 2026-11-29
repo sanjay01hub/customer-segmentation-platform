@@ -141,30 +141,74 @@ def name_segments(rfm):
     return summary
 
 
+SEGMENT_ORDER = ["Champions", "Loyal customers", "Potential loyalists", "New customers",
+                 "Need attention", "About to sleep", "At-risk", "Lost"]
+
+
+def _score(values):
+    """Score 1 to 5 by rank among all customers (5 = highest value). Ties get the same score."""
+    pct = values.rank(method="average", pct=True)
+    return np.ceil(pct * 5).clip(1, 5).astype(int)
+
+
+def rfm_scores(rfm):
+    """Add R, F, M scores (5 is best) and a group name for every customer."""
+    out = rfm.copy()
+    out["R"] = _score(-out["Recency"])      # bought more recently = higher score
+    out["F"] = _score(out["Frequency"])
+    out["M"] = _score(out["Monetary"])
+    fm = ((out["F"] + out["M"]) / 2).round().astype(int)
+    r = out["R"]
+    out["Segment"] = np.select(
+        [(r >= 4) & (fm >= 4),
+         (r >= 3) & (fm >= 4),
+         (r <= 2) & (fm >= 3),
+         (r >= 4) & (fm >= 2),
+         (r >= 4),
+         (r == 3) & (fm >= 2),
+         (r >= 2)],
+        ["Champions", "Loyal customers", "At-risk", "Potential loyalists",
+         "New customers", "Need attention", "About to sleep"],
+        default="Lost")
+    return out
+
+
 def segment_customers(df):
-    """Returns (result dict, per-customer DataFrame) or (None, None) if not possible."""
+    """Returns (result dict, per-customer DataFrame) or (None, None) if not possible.
+
+    Every customer gets a score from 1 to 5 for Recency, Frequency and Monetary
+    (classic RFM scoring). Rules on those scores give 8 named groups.
+    """
     if "CustomerID" not in df.columns:
         return None, None
     d = df.dropna(subset=["CustomerID"])
     rfm = build_rfm(d)
     if len(rfm) < 10:
         return None, None
-    X = scale_rfm(rfm)
-    k = find_best_k(X)
-    km = KMeans(n_clusters=k, n_init=5, random_state=42).fit(X)
-    rfm = rfm.copy()
-    rfm["Cluster"] = km.labels_
-    summary = name_segments(rfm)
-    rfm["Segment"] = rfm["Cluster"].map(summary["Segment"])
-    total = int(summary["Customers"].sum())
+    rfm = rfm_scores(rfm)
+    total = len(rfm)
+    revenue_all = float(rfm["Monetary"].sum()) or 1.0
+    summary = rfm.groupby("Segment").agg(
+        Recency=("Recency", "mean"),
+        Frequency=("Frequency", "mean"),
+        Monetary=("Monetary", "mean"),
+        Revenue=("Monetary", "sum"),
+        Customers=("Recency", "count"),
+    )
     summary["Share"] = (summary["Customers"] / total * 100).round(1)
-    summary = summary.sort_values("Monetary", ascending=False)
-    top = rfm.sort_values("Monetary", ascending=False).head(15).reset_index()
+    summary["RevenueShare"] = (summary["Revenue"] / revenue_all * 100).round(1)
+    summary[["Recency", "Frequency", "Monetary"]] = summary[["Recency", "Frequency", "Monetary"]].round(1)
+    summary["Revenue"] = summary["Revenue"].round(0)
+    summary = summary.reindex([n for n in SEGMENT_ORDER if n in summary.index])
+    top = rfm.sort_values("Monetary", ascending=False).head(100).reset_index()
     top["Monetary"] = top["Monetary"].round(0)
+    top["Score"] = top["R"].astype(str) + "-" + top["F"].astype(str) + "-" + top["M"].astype(str)
     result = {
         "customers": total,
-        "k": k,
+        "k": int(len(summary)),
         "segments": summary.reset_index().to_dict("records"),
-        "top_customers": top[["CustomerID", "Segment", "Recency", "Frequency", "Monetary"]].to_dict("records"),
+        "top_customers": top[["CustomerID", "Segment", "Score", "Recency", "Frequency", "Monetary"]].to_dict("records"),
     }
-    return result, rfm.reset_index().drop(columns=["Cluster"])
+    per_customer = rfm.reset_index().rename(columns={"R": "R_score", "F": "F_score", "M": "M_score"})
+    return result, per_customer[["CustomerID", "Recency", "Frequency", "Monetary",
+                                 "R_score", "F_score", "M_score", "Segment"]]

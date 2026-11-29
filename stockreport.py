@@ -223,5 +223,5 @@ def build_stock(path, lang="en"):
             "Low": t("tip_reorder", lang), "Overstocked": t("tip_over", lang), "No sales": t("tip_dead", lang)}
     return {"products": int(len(p)), "mode": mode, "counts": counts, "sections": sections,
             "findings": [{"tone": a, "text": b} for a, b in findings], "actions": actions,
-            "has_rate": has_rate, "has_value": "value" in p, "top_stock": top_stock, "tips": tips,
+            "has_rate": has_rate, "has_value": "value" in p, "has_reorder": "reorder" in p, "top_stock": top_stock, "tips": tips,
             "total_value": None if total_value is None else fmt(total_value)}

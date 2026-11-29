@@ -39,7 +39,7 @@
 
 <div class="card">
   <h2>Start with these three things this week</h2>
-  <ol class="steps">{% for s in plan.start %}<li>{{ s }}</li>{% endfor %}</ol>
+  <ol class="steps">{% for s in plan.start %}<li><label class="chk"><input type="checkbox" class="tick" data-k="{{ loop.index0 }}"> {{ s }}</label></li>{% endfor %}</ol>
 </div>
 
 {% for sec in plan.sections %}
@@ -61,7 +61,9 @@
 <div class="card">
   <h2>A message you can send on WhatsApp</h2>
   <div class="msgbox" id="msg">{{ plan.message }}</div>
-  <p><button class="btn ghost" type="button" onclick="copyMsg(this)">Copy</button></p>
+  <p><button class="btn ghost" type="button" onclick="copyMsg(this)">Copy</button>
+     <a class="btn ghost" href="https://wa.me/?text={{ plan.message|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
+     <button class="btn ghost" type="button" onclick="window.print()">Print / save as PDF</button></p>
 </div>
 
 <div class="card">
@@ -75,6 +77,13 @@ function copyMsg(btn){
   if (navigator.clipboard) { navigator.clipboard.writeText(t); }
   btn.innerText = {{ copied|tojson }};
 }
+(function(){
+  var key = "grow:" + {{ plan.name|tojson }} + ":";
+  document.querySelectorAll(".tick").forEach(function(b){
+    try { b.checked = localStorage.getItem(key + b.dataset.k) === "1"; } catch(e) {}
+    b.addEventListener("change", function(){ try { localStorage.setItem(key + b.dataset.k, b.checked ? "1" : "0"); } catch(e) {} });
+  });
+})();
 </script>
 {% endif %}
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Stock check{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
 {% block content %}
 <h1>Your stock check</h1>
 <p class="lead">{{ filename }}</p>
@@ -10,6 +11,26 @@
   <div class="stat {{ 'okay' if (r.counts['Reorder now'] + r.counts['Low']) else 'good' }}"><span class="k">Reorder soon</span><span class="v">{{ r.counts['Reorder now'] + r.counts['Low'] }}</span></div>
   <div class="stat {{ 'okay' if (r.counts['Overstocked'] + r.counts['No sales']) else 'good' }}"><span class="k">Too much or not selling</span><span class="v">{{ r.counts['Overstocked'] + r.counts['No sales'] }}</span></div>
   {% if r.total_value %}<div class="stat"><span class="k">Money in stock</span><span class="v">{{ r.total_value }}</span></div>{% endif %}
+</div>
+
+{% set names = ['Out of stock', 'Reorder now', 'Low', 'OK', 'Overstocked', 'No sales'] %}
+{% set labels = [] %}{% set values = [] %}
+{% for n in names %}{% set a = labels.append(_(n)) %}{% set b = values.append(r.counts[n]) %}{% endfor %}
+<div class="grid g2" style="margin-bottom:16px">
+  <div class="card">
+    <h2>Stock status</h2>
+    <div class="chart-box"><canvas id="statusChart" role="img" aria-label="Stock status"></canvas></div>
+  </div>
+  {% set miss = [] %}
+  {% if not r.has_value %}{% set a = miss.append('Price: shows how much money is tied up in stock.') %}{% endif %}
+  {% if not r.has_rate %}{% set a = miss.append('Sales speed (a Date and Quantity from your sales file): shows how many days the stock will last.') %}{% endif %}
+  {% if r.has_reorder is defined and not r.has_reorder and not r.has_rate %}{% set a = miss.append('Reorder level: gives exact reorder alerts for each product.') %}{% endif %}
+  {% if miss %}
+  <div class="card">
+    <h2>Add these columns for better results</h2>
+    <ul class="clean">{% for m in miss %}<li class="info">{{ m }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
 </div>
 
 <div class="card">
@@ -68,6 +89,25 @@
 </div>
 {% endif %}
 
-<p><a class="btn ghost" href="{{ url_for('stock_upload') }}">Upload another file</a>
+{% set wa %}Stock check: {{ filename }}
+Out of stock: {{ r.counts['Out of stock'] }}
+Reorder soon: {{ r.counts['Reorder now'] + r.counts['Low'] }}
+{% for x in r.sections['Out of stock'].rows[:5] %}- {{ x.name }}
+{% endfor %}{% for x in r.sections['Reorder now'].rows[:5] %}- {{ x.name }}{% if x.order %} (order {{ x.order }}){% endif %}
+{% endfor %}{% endset %}
+<p><button class="btn" onclick="window.print()">Print / save as PDF</button>
+   <a class="btn ghost" href="https://wa.me/?text={{ wa|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
+   <a class="btn ghost" href="{{ url_for('stock_upload') }}">Upload another file</a>
    <a class="btn ghost" href="{{ url_for('home') }}">Back to options</a></p>
+
+<script>
+(function(){
+  if (typeof Chart === "undefined") return;
+  var cv = document.getElementById("statusChart"); if (!cv) return;
+  new Chart(cv, { type: "doughnut",
+    data: { labels: {{ labels | tojson }}, datasets: [{ data: {{ values | tojson }},
+      backgroundColor: ["#b42318", "#f59e0b", "#fcd34d", "#16794a", "#6d28d9", "#9aa3b5"] }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
+})();
+</script>
 {% endblock %}

@@ -291,9 +291,10 @@ def health(r, lang="en"):
             name = s["Segment"]
             if name.startswith(("Champions", "Loyal")):
                 share["good"] += s["Share"]
-            elif name.startswith("At-risk"):
+            elif name.startswith(("At-risk", "About to sleep", "Lost")):
                 share["risk"] += s["Share"]
-                risk_n += int(s["Customers"])
+                if not name.startswith("Lost"):
+                    risk_n += int(s["Customers"])
             else:
                 share["mid"] += s["Share"]
             if name.startswith("Champions"):

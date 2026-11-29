@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Predictions") }}{% endblock %}
+{% block content %}
+<style>
+.pred-card{background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:16px;margin:0 0 16px}
+.pred-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.pred-tile{border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px}
+.pred-tile b{display:block;font-size:1.4rem}
+.pred-tile span{font-size:.85rem;opacity:.8}
+.pred-badge{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:600;font-size:.9rem}
+.pred-good{background:#d9f2e3;color:#14532d}.pred-fair{background:#fdf0cc;color:#6b4e00}.pred-weak{background:#fbdcdc;color:#7f1d1d}
+.pred-tablewrap{overflow-x:auto}
+.pred-card table{border-collapse:collapse;width:100%}
+.pred-card th,.pred-card td{padding:6px 8px;border-bottom:1px solid var(--line,#ddd);text-align:left;white-space:nowrap}
+.pred-bars{display:flex;align-items:flex-end;gap:4px;height:110px;margin:10px 0 2px}
+.pred-bars div{flex:1;background:var(--brand,#6d28d9);border-radius:4px 4px 0 0;min-height:2px;opacity:.85}
+.pred-bars div.f{background:var(--accent,#f97316)}
+.pred-lbl{display:flex;gap:4px;font-size:.65rem;opacity:.75}.pred-lbl span{flex:1;text-align:center;overflow:hidden}
+.pred-note{font-size:.9rem;opacity:.85}
+</style>
+
+<h1>{{ _("Predictions") }}</h1>
+<p class="pred-note">{{ filename }} &middot; {{ _("{n} customers · {first} to {last}").format(n=r.customers, first=r.first, last=r.last) }}</p>
+
+<section class="pred-card">
+  <h2>{{ _("Sales forecast") }}</h2>
+  {% set f = r.forecast %}
+  {% if f.ok %}
+    <p>{{ _("Expected sales for the next 3 {unit}:").format(unit=_(f.unit_plural)) }}</p>
+    <div class="pred-tablewrap"><table>
+      <tr><th>{{ _(f.unit|capitalize) }}</th><th>{{ _("Expected") }}</th><th>{{ _("Likely range") }}</th></tr>
+      {% for x in f.rows %}<tr><td>{{ x.label }}</td><td><b>{{ x.value }}</b></td><td>{{ _("{low} to {high}").format(low=x.low, high=x.high) }}</td></tr>{% endfor %}
+    </table></div>
+    {% set mx = ([f.rows|map(attribute='raw')|max] + f.history|map(attribute='value')|list)|max %}
+    <div class="pred-bars" role="img" aria-label="{{ _('Recent sales and forecast') }}">
+      {% for h in f.history %}<div style="height:{{ (h.value / mx * 100)|round|int }}%"></div>{% endfor %}
+      {% for x in f.rows %}<div class="f" style="height:{{ (x.raw / mx * 100)|round|int }}%"></div>{% endfor %}
+    </div>
+    <div class="pred-lbl">
+      {% for h in f.history %}<span>{{ h.label }}</span>{% endfor %}
+      {% for x in f.rows %}<span>{{ x.label }}</span>{% endfor %}
+    </div>
+    <p class="pred-note">{{ _("Purple = past sales. Orange = forecast.") }}</p>
+    <p>
+      {% if f.change > 0 %}{{ _("Compared with the last 3 {unit} (average {avg}), the forecast is {pct}% higher.").format(unit=_(f.unit_plural), avg=f.recent_avg, pct=f.change) }}
+      {% elif f.change < 0 %}{{ _("Compared with the last 3 {unit} (average {avg}), the forecast is {pct}% lower.").format(unit=_(f.unit_plural), avg=f.recent_avg, pct=-f.change) }}
+      {% else %}{{ _("Compared with the last 3 {unit} (average {avg}), the forecast is about the same.").format(unit=_(f.unit_plural), avg=f.recent_avg) }}{% endif %}
+    </p>
+    <p><span class="pred-badge pred-{{ f.level }}">{{ _("Accuracy {acc}%").format(acc=f.accuracy) }}</span> {{ f.verdict }}</p>
+    <p class="pred-note">{{ _("We tested this on the last {k} {unit} of your own file: we hid each one, predicted it, and compared.").format(k=f.tested_on, unit=_(f.unit_plural)) }}
+      {{ _("Method used: {method}.").format(method=f.method) }}
+      {% if f.baseline_accuracy is not none %}{{ _("Simply repeating the last period's sales would have scored {acc}%.").format(acc=f.baseline_accuracy) }}{% endif %}</p>
+  {% else %}
+    <p>{{ f.reason }}</p>
+  {% endif %}
+</section>
+
+<section class="pred-card">
+  <h2>{{ _("Customers likely to stop buying") }}</h2>
+  {% set c = r.churn %}
+  {% if c.ok %}
+    <p>{{ _("Out of {n} customers who bought in the last {days} days:").format(n=c.n_total, days=c.active_days) }}</p>
+    <div class="pred-grid">
+      <div class="pred-tile"><b>{{ c.n_high }}</b><span>{{ _("High risk") }}</span></div>
+      <div class="pred-tile"><b>{{ c.n_med }}</b><span>{{ _("Medium risk") }}</span></div>
+      <div class="pred-tile"><b>{{ c.n_low }}</b><span>{{ _("Low risk") }}</span></div>
+      <div class="pred-tile"><b>{{ c.high_spend }}</b><span>{{ _("Past spend of high-risk customers") }}</span></div>
+    </div>
+    <p class="pred-note">{{ _("Another {n} customers have not bought for over {days} days. We count them as already lost (past spend {spend}) and do not score them.").format(n=c.n_lost, days=c.active_days, spend=c.lost_spend) }}</p>
+    <p><span class="pred-badge pred-{{ c.level }}">{{ _("Model score {auc}").format(auc=c.auc) }}</span> {{ c.verdict }}</p>
+    <p>{{ _('Here, "stop buying" means no purchase in the next {days} days.').format(days=c.window) }}
+      {{ _("When we tested on a later period it got {acc}% of customers right (guessing the most common answer would get {maj}%).").format(acc=c.accuracy, maj=c.majority) }}
+      {{ _("Of customers it flagged as leaving, {prec}% really left, and it caught {rec}% of all who left.").format(prec=c.precision, rec=c.recall) }}</p>
+    {% if c.drivers %}<p>{{ _("What matters most: {list}.").format(list=c.drivers|join('; ')) }}</p>{% endif %}
+    <h3>{{ _("Customers to contact first") }}</h3>
+    <div class="pred-tablewrap"><table>
+      <tr><th>{{ _("Customer") }}</th><th>{{ _("Risk") }}</th><th>{{ _("Last purchase") }}</th><th>{{ _("Days ago") }}</th><th>{{ _("Purchase days") }}</th><th>{{ _("Total spend") }}</th></tr>
+      {% for x in c.top %}<tr><td>{{ x.id }}</td><td><b>{{ x.risk }}</b> ({{ x.band }})</td><td>{{ x.last }}</td><td>{{ x.days }}</td><td>{{ x.orders }}</td><td>{{ x.spend }}</td></tr>{% endfor %}
+    </table></div>
+    {% if r.has_csv %}<p><a class="btn" href="{{ url_for('predict_download', filename=stored_name) }}">{{ _("Download all customers with risk (CSV)") }}</a></p>{% endif %}
+  {% else %}
+    <p>{{ c.reason }}</p>
+  {% endif %}
+</section>
+
+<details class="pred-card">
+  <summary>{{ _("How we calculated this") }}</summary>
+  <p><b>{{ _("Forecast.") }}</b> {{ _("We add up sales for each month or week and try a few simple methods. For each method we pretend the latest periods are unknown, predict them, and measure the error. The method with the smallest error is used. Accuracy = 100% minus the average error as a share of real sales. The range shows where sales will land about 8 times in 10 if the past pattern continues.") }}</p>
+  <p><b>{{ _("Churn.") }}</b> {{ _("A customer counts as having left if they did not buy in the period after the date we test. We look at how each customer behaved before a past date (days since last visit, how often they buy, spend, usual gap) and train a model to predict who came back. We then check it on a later period it has not seen. Today's risk comes from the same model, applied to current behaviour.") }}</p>
+  <p><b>{{ _("Limits.") }}</b> {{ _("The model only sees your file. It cannot know about price changes, new shops nearby, festivals or stock-outs. Use the risk as a list of people to call or message, not as a certain result.") }}</p>
+</details>
+
+<p><a href="{{ url_for('results', filename=stored_name) }}">&larr; {{ _("Back to customer segments") }}</a></p>
+{% endblock %}

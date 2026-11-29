@@ -7,3 +7,7 @@ instance/
 __pycache__/
 data/
 *.bak
+
+*.bak
+*.bak7
+phase*_patch.py

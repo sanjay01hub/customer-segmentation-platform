@@ -57,9 +57,9 @@
     <div class="card">
         <h2>Group details</h2>
         <div class="table-wrap"><table>
-            <tr><th>Group</th><th class="num">Customers</th><th class="num">Share %</th><th class="num">Last bought (days)</th><th class="num">Orders</th><th class="num">Avg. spend</th></tr>
+            <tr><th>Group</th><th class="num">Customers</th><th class="num">Share %</th><th class="num">Revenue share %</th><th class="num">Last bought (days)</th><th class="num">Orders</th><th class="num">Avg. spend</th></tr>
             {% for x in s.segments %}
-            <tr><td>{{ x.Segment }}</td><td class="num">{{ "{:,}".format(x.Customers) }}</td><td class="num">{{ x.Share }}</td>
+            <tr><td>{{ x.Segment }}</td><td class="num">{{ "{:,}".format(x.Customers) }}</td><td class="num">{{ x.Share }}</td><td class="num">{{ x.RevenueShare }}</td>
                 <td class="num">{{ x.Recency }}</td><td class="num">{{ x.Frequency }}</td><td class="num">{{ "{:,.0f}".format(x.Monetary) }}</td></tr>
             {% endfor %}
         </table></div>
@@ -67,15 +67,42 @@
 </div>
 
 <div class="card">
-    <h2>Top 15 customers by spend</h2>
-    <div class="table-wrap"><table>
-        <tr><th>Customer</th><th>Group</th><th class="num">Last bought (days)</th><th class="num">Orders</th><th class="num">Spend</th></tr>
+    <h2>Customers by spend</h2>
+    <p class="muted small" id="custCount"></p>
+    <div class="filters">
+        <input class="shop-input" id="custSearch" type="text" placeholder="Search customer ID" aria-label="Search customer ID" autocomplete="off">
+        <select id="custSeg" aria-label="Group">
+            <option value="">All groups</option>
+            {% for x in s.segments %}<option value="{{ x.Segment }}">{{ x.Segment }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="table-wrap"><table id="custTable">
+        <thead><tr>
+            <th><button type="button" class="thbtn" data-col="0">Customer</button></th>
+            <th><button type="button" class="thbtn" data-col="1">Group</button></th>
+            <th><button type="button" class="thbtn" data-col="2">Score</button></th>
+            <th class="num"><button type="button" class="thbtn" data-col="3" data-num="1">Last bought (days)</button></th>
+            <th class="num"><button type="button" class="thbtn" data-col="4" data-num="1">Orders</button></th>
+            <th class="num"><button type="button" class="thbtn" data-col="5" data-num="1">Spend</button></th>
+        </tr></thead>
+        <tbody>
         {% for c in s.top_customers %}
-        <tr><td class="mono">{{ c.CustomerID }}</td><td>{{ c.Segment }}</td><td class="num">{{ c.Recency }}</td><td class="num">{{ c.Frequency }}</td><td class="num">{{ "{:,.0f}".format(c.Monetary) }}</td></tr>
+        <tr data-seg="{{ c.Segment }}"><td class="mono">{{ c.CustomerID }}</td><td>{{ c.Segment }}</td><td class="mono">{{ c.Score }}</td><td class="num">{{ c.Recency }}</td><td class="num">{{ c.Frequency }}</td><td class="num">{{ "{:,.0f}".format(c.Monetary) }}</td></tr>
         {% endfor %}
+        </tbody>
     </table></div>
     <div class="btn-row"><a class="btn small" href="{{ url_for('download', filename=stored_name, kind='customers') }}">Download all customers with groups (CSV)</a></div>
 </div>
+
+<details class="card how">
+    <summary>How we calculated this</summary>
+    <ul>
+        <li>Each customer gets three scores from 1 to 5, compared with your other customers: Recency (how recently they bought), Frequency (how many orders) and Monetary (how much they spent). 5 is best.</li>
+        <li>Frequency and Monetary are averaged into one score. Rules on the two scores then put every customer into one of 8 groups.</li>
+        <li>Revenue share is the total spend of a group divided by the total spend of all customers.</li>
+        <li>Scores compare customers inside this file only, so the same customer can land in a different group in another file.</li>
+    </ul>
+</details>
 {% else %}
 <div class="note warn">Customer groups need a CustomerID column (with at least 10 customers). This file does not have one, so the other tabs still work.</div>
 {% endif %}
@@ -130,6 +157,33 @@ document.querySelectorAll(".copy-btn").forEach(btn => btn.addEventListener("clic
     else { ta.select(); document.execCommand("copy"); done(); }
 }));
 fillMessages();
+const MSG_SHOWING = {{ _('Showing') | tojson }};
+(function () {
+    const tb = document.querySelector("#custTable tbody");
+    if (!tb) return;
+    const rows = Array.from(tb.rows), q = document.getElementById("custSearch"),
+          sg = document.getElementById("custSeg"), cnt = document.getElementById("custCount"), dir = {};
+    function apply() {
+        const t = q.value.trim().toLowerCase(), g = sg.value; let n = 0;
+        rows.forEach(r => {
+            const ok = (!g || r.dataset.seg === g) && (!t || r.cells[0].textContent.toLowerCase().includes(t));
+            r.hidden = !ok; if (ok) n++;
+        });
+        cnt.textContent = MSG_SHOWING + " " + n + " / " + rows.length;
+    }
+    q.addEventListener("input", apply);
+    sg.addEventListener("change", apply);
+    document.querySelectorAll("#custTable .thbtn").forEach(b => b.addEventListener("click", () => {
+        const c = +b.dataset.col, num = b.dataset.num === "1";
+        dir[c] = dir[c] === 1 ? -1 : 1;
+        rows.sort((a, z) => {
+            const x = a.cells[c].textContent.replace(/,/g, "").trim(), y = z.cells[c].textContent.replace(/,/g, "").trim();
+            return (num ? parseFloat(x) - parseFloat(y) : x.localeCompare(y)) * dir[c];
+        });
+        rows.forEach(r => tb.appendChild(r));
+    }));
+    apply();
+})();
 const short = s => s.length > 22 ? s.slice(0, 21) + "…" : s;
 {% if r.segmentation %}
 new Chart(document.getElementById("sizeChart"), {
@@ -156,4 +210,10 @@ new Chart(document.getElementById("countryChart"), {
 });
 {% endif %}
 </script>
+
+<section class="card" style="margin-top:16px">
+  <h2>Predictions</h2>
+  <p>Sales forecast for the next 3 months and the customers most likely to stop buying.</p>
+  <p><a class="btn" href="{{ url_for('predict_page', filename=stored_name) }}">See predictions</a></p>
+</section>
 {% endblock %}
