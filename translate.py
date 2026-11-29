@@ -15,6 +15,7 @@ DAYS_TA = {"Monday": "திங்கள்", "Tuesday": "செவ்வாய�
            "Mon": "திங்", "Tue": "செவ்", "Wed": "புத", "Thu": "வியா", "Fri": "வெள்", "Sat": "சனி", "Sun": "ஞாயி"}
 
 TA = {
+    "Password (more than 6 characters)": "கடவுச்சொல் (6 எழுத்துகளுக்கு மேல்)",
     "Skip to content": "உள்ளடக்கத்திற்குச் செல்",
     "Share on WhatsApp": "வாட்ஸ்அப்பில் பகிர்",
     "Print / save as PDF": "அச்சிடு / PDF ஆக சேமி",
