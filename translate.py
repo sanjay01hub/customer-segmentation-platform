@@ -70,6 +70,7 @@ TA = {
     "Only .csv or .xlsx files are allowed.": ".csv அல்லது .xlsx கோப்புகள் மட்டுமே அனுமதிக்கப்படும்.",
     "Wrong email or password.": "மின்னஞ்சல் அல்லது கடவுச்சொல் தவறு.",
     "Please enter a valid email.": "சரியான மின்னஞ்சலை உள்ளிடவும்.",
+    "Password must be more than 6 characters.": "கடவுச்சொல் 6 எழுத்துகளுக்கு மேல் இருக்க வேண்டும்.",
     "Password must be at least 6 characters.": "கடவுச்சொல் குறைந்தது 6 எழுத்துகள் இருக்க வேண்டும்.",
     "That email is already registered. Please log in.": "இந்த மின்னஞ்சல் ஏற்கெனவே பதிவு செய்யப்பட்டுள்ளது. உள்நுழையவும்.",
     "You can only view your own analyses.": "உங்கள் சொந்த பகுப்பாய்வுகளை மட்டுமே பார்க்க முடியும்.",

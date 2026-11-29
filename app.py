@@ -176,6 +176,83 @@ def page(template, filename):
         return redirect(url_for("report_view", filename=filename))
 
 
+@app.route("/")
+def home():
+    return render_template("hub.html")
+
+
+@app.route("/about")
+def about():
+    return render_template("home.html")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        if not email or "@" not in email:
+            flash("Please enter a valid email.")
+            return redirect(url_for("register"))
+        if len(password) <= 6:
+            flash("Password must be more than 6 characters.")
+            return redirect(url_for("register"))
+        if User.query.filter_by(email=email).first():
+            flash("That email is already registered. Please log in.")
+            return redirect(url_for("login"))
+        user = User(email=email)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        login_user(user)
+        return redirect(url_for("home"))
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        user = User.query.filter_by(email=email).first()
+        if user is None or not user.check_password(password):
+            flash("Wrong email or password.")
+            return redirect(url_for("login"))
+        login_user(user)
+        return redirect(url_for("home"))
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    logout_user()
+    return redirect(url_for("home"))
+
+
+@app.route("/upload", methods=["GET", "POST"])
+@login_required
+def upload():
+    if request.method == "POST":
+        file = request.files.get("file")
+        if not file or file.filename == "":
+            flash("Please choose a file.")
+            return redirect(url_for("upload"))
+        if not allowed_file(file.filename):
+            flash("This file type is not supported. Use CSV, Excel, TSV, TXT, JSON, ODS or a PDF with a table.")
+            return redirect(url_for("upload"))
+        filename = f"{current_user.id}_{secure_filename(file.filename)}"
+        os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+        path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+        file.save(path)
+        db.session.add(Analysis(user_id=current_user.id, filename=filename))
+        db.session.commit()
+        # sales files get the customer / product analysis; every other file gets the general report
+        if looks_like_sales(path):
+            return redirect(url_for("results", filename=filename))
+        return redirect(url_for("report_view", filename=filename))
+    return render_template("upload_simple.html", kind="any")
+
+
 # The four analysis pages
 @app.route("/results/<filename>")
 @login_required
