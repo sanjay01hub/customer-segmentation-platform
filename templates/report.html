@@ -113,7 +113,12 @@
   </div>
 </div>
 
+{% set wa %}Business Insights report: {{ filename }}
+Data quality: {{ r.quality }}/100
+{% for a in r.actions[:3] %}- {{ a }}
+{% endfor %}{% endset %}
 <p><button class="btn" onclick="window.print()">Print / save as PDF</button>
+   <a class="btn ghost" href="https://wa.me/?text={{ wa|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
    <a class="btn ghost" href="{{ url_for('report_upload') }}">Upload another file</a>
    <a class="btn ghost" href="{{ url_for('home') }}">Back to options</a></p>
 {% endblock %}
